@@ -17,8 +17,9 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: list[str] = ["http://localhost:5173"]
     MAX_UPLOAD_MB: int = 200
 
-    SECRET_KEY: str = "change-this-in-production"
-
+    SECRET_KEY: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8   # 8 ghante
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
