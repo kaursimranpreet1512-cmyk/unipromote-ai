@@ -65,3 +65,17 @@ class AssetOut(BaseModel):
 class TextAssetCreate(BaseModel):
     kind: Section
     content: str = Field(min_length=5, max_length=10000)
+
+class QualityResult(BaseModel):
+    asset_id: int
+    sharpness: float
+    clip_quality: float
+    final: float
+    passed: bool
+
+class SceneResult(BaseModel):
+    asset_id: int
+    section: Section | None
+    confidence: float
+    all_scores: dict[str, float]
+    low_confidence: bool

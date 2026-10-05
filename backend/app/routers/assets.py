@@ -9,7 +9,9 @@ from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import Asset, AssetType, Project, ProjectStatus, Role, User
-from app.schemas import AssetOut, TextAssetCreate
+from app.schemas import AssetOut, TextAssetCreate, QualityResult, SceneResult
+from app.services.quality import assess_image
+from app.services.scene import classify_image
 from app.utils.file_validation import (
     detect_asset_type,
     save_upload,
@@ -43,7 +45,6 @@ async def upload_file(
     asset_type = detect_asset_type(file.filename or "")
     ext = Path(file.filename).suffix.lower()
 
-    # unique naam, taaki same naam ki files overwrite na hon
     dest = settings.UPLOAD_DIR / str(project_id) / f"{uuid.uuid4().hex}{ext}"
     size = await save_upload(file, dest)
 
@@ -109,3 +110,56 @@ def delete_asset(
         Path(asset.stored_path).unlink(missing_ok=True)
     db.delete(asset)
     db.commit()
+
+
+@router.post("/{asset_id}/assess", response_model=QualityResult)
+def assess_asset(
+    project_id: int,
+    asset_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    get_owned_project(project_id, db, user)
+    asset = db.get(Asset, asset_id)
+    if asset is None or asset.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    if asset.asset_type != AssetType.IMAGE:
+        raise HTTPException(status_code=400, detail="Only images can be assessed")
+
+    scores = assess_image(Path(asset.stored_path))
+    asset.quality_score = scores["final"]
+    db.commit()
+
+    return QualityResult(
+        asset_id=asset.id,
+        passed=scores["final"] >= settings.QUALITY_THRESHOLD,
+        **scores,
+    )
+@router.post("/{asset_id}/classify", response_model=SceneResult)
+def classify_asset(
+    project_id: int,
+    asset_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    get_owned_project(project_id, db, user)
+    asset = db.get(Asset, asset_id)
+    if asset is None or asset.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    if asset.asset_type != AssetType.IMAGE:
+        raise HTTPException(status_code=400, detail="Only images can be classified")
+
+    result = classify_image(Path(asset.stored_path))
+    low = result["confidence"] < settings.SCENE_CONFIDENCE_THRESHOLD
+
+    asset.section = None if low else result["section"]
+    asset.section_confidence = result["confidence"]
+    db.commit()
+
+    return SceneResult(
+        asset_id=asset.id,
+        section=asset.section,
+        confidence=result["confidence"],
+        all_scores=result["all_scores"],
+        low_confidence=low,
+    )

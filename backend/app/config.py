@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     ALLOWED_ORIGINS: list[str] = ["http://localhost:5173"]
     MAX_UPLOAD_MB: int = 200
+    QUALITY_THRESHOLD: float = 0.5
+    SCENE_CONFIDENCE_THRESHOLD: float = 0.5
 
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
