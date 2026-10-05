@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, engine, get_db
 import app.models  # noqa: F401  (B5: tables register karne ke liye)
-from app.routers import auth, projects   # (C7: auth router)
+from app.routers import auth, projects, assets   # (C7: auth router)
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ app.add_middleware(
 
 app.include_router(auth.router)  # (C7: auth endpoints jodo)
 app.include_router(projects.router)
+app.include_router(assets.router)
 
 
 @app.get("/")
