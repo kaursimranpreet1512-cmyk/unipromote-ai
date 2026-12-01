@@ -3,6 +3,8 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, engine, get_db
@@ -45,3 +47,7 @@ def root():
 def health(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))  # database connection check
     return {"status": "ok", "database": "connected"}
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
+if FRONTEND_DIR.exists():
+    app.mount("/app", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
